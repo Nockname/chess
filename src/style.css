@@ -155,3 +155,11 @@ button .ring-spinner {
     transform: rotate(360deg);
   }
 }
+
+/* ---------- lobby: variant for the quick tiles ---------- */
+
+.game-setup.lobby-variant {
+  width: auto;
+  max-width: none;
+  margin: 0.6em 0;
+}

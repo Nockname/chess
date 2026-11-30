@@ -45,9 +45,11 @@ export interface Prefs {
   sound: boolean;
   coords: boolean;
   multiPv: number;
+  /** Variant the lobby's quick time-control tiles start. */
+  quickVariant: string;
 }
 
-const defaultPrefs: Prefs = { name: '', board: 'brown', sound: true, coords: true, multiPv: 1 };
+const defaultPrefs: Prefs = { name: '', board: 'brown', sound: true, coords: true, multiPv: 1, quickVariant: 'standard' };
 
 export const prefs = (): Prefs => ({ ...defaultPrefs, ...get<Partial<Prefs>>('prefs', {}) });
 export const setPrefs = (patch: Partial<Prefs>): void => {

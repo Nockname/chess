@@ -9,7 +9,7 @@ import { createGame, scoreText } from '../game/ctrl';
 import { speedName, type Clock, type GameData } from '../game/types';
 import { licon } from '../licon';
 import { makePos, replay, VARIANTS, variantInfo, type VariantKey } from '../rules/pos';
-import { forgetGame, listGames, playerId } from '../store';
+import { forgetGame, listGames, playerId, prefs, setPrefs } from '../store';
 
 const POOLS: [number, number][] = [
   [1, 0], [2, 1], [3, 0],
@@ -43,15 +43,60 @@ export const VARIANT_ICON: Record<VariantKey, string> = {
   duck: licon.Feather,
 };
 
+/** Everything that can start without further input (From Position needs a FEN). */
+const QUICK_VARIANTS: VariantKey[] = VARIANTS.map(v => v.key).filter(k => k !== 'fromPosition');
+
 type TimeMode = 'realTime' | 'unlimited';
 type ColorChoice = Color | 'random';
 const COLOR_NAMES: Record<ColorChoice, string> = { white: 'White', random: 'Random side', black: 'Black' };
 
-function Setup({ close, go }: { close: () => void; go: (hash: string) => void }) {
+function VariantPicker({ id, value, onChange, variants }: { id: string; value: VariantKey; onChange: (v: VariantKey) => void; variants: VariantKey[] }) {
+  const [open, setOpen] = useState(false);
+  const pick = (v: VariantKey) => {
+    onChange(v);
+    setOpen(false);
+  };
+  return (
+    <div class={`mselect ${open ? 'mselect__active' : ''}`}>
+      <input class="mselect__toggle" type="checkbox" id={id} checked={open} onChange={() => setOpen(o => !o)} />
+      <label class="mselect__label" for={id}>
+        <span class="icon" data-icon={VARIANT_ICON[value]} />
+        <div class="text">
+          <span class="name">{variantInfo(value).name}</span>
+          <span class="desc">{variantInfo(value).blurb}</span>
+        </div>
+      </label>
+      {open && (
+        <>
+          <div class="fullscreen-mask" onClick={() => setOpen(false)} />
+          <div class="mselect__list">
+            <table>
+              <tbody>
+                {variants.map(key => (
+                  <tr
+                    class={`mselect__item ${key === value ? 'current' : ''}`}
+                    tabIndex={0}
+                    onClick={() => pick(key)}
+                    onKeyDown={e => e.key === 'Enter' && pick(key)}
+                  >
+                    <td class="icon"><span data-icon={VARIANT_ICON[key]} /></td>
+                    <td class="name">{variantInfo(key).name}</td>
+                    <td class="desc">{variantInfo(key).blurb}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Setup({ close, go, initial }: { close: () => void; go: (hash: string) => void; initial: VariantKey }) {
   usePageCss('setup');
   const dialog = useRef<HTMLDialogElement>(null);
-  const [variant, setVariant] = useState<VariantKey>('standard');
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [variant, setVariant] = useState<VariantKey>(initial);
   const [fen, setFen] = useState('');
   const [mode, setMode] = useState<TimeMode>('realTime');
   const [timeV, setTimeV] = useState(MINUTES.indexOf(5));
@@ -74,11 +119,6 @@ function Setup({ close, go }: { close: () => void; go: (hash: string) => void })
     go(`#/g/${createGame({ variant, fen, clock, color })}`);
   };
 
-  const pick = (v: VariantKey) => {
-    setVariant(v);
-    setMenuOpen(false);
-  };
-
   return (
     <dialog
       ref={dialog}
@@ -95,39 +135,7 @@ function Setup({ close, go }: { close: () => void; go: (hash: string) => void })
         <div class="dialog-content game-setup">
           <h2 id="lobby-setup-modal-title">Challenge a friend</h2>
           <div class="setup-content">
-            <div class={`mselect ${menuOpen ? 'mselect__active' : ''}`}>
-              <input class="mselect__toggle" type="checkbox" id="mselect-variant" checked={menuOpen} onChange={() => setMenuOpen(o => !o)} />
-              <label class="mselect__label" for="mselect-variant">
-                <span class="icon" data-icon={VARIANT_ICON[variant]} />
-                <div class="text">
-                  <span class="name">{variantInfo(variant).name}</span>
-                  <span class="desc">{variantInfo(variant).blurb}</span>
-                </div>
-              </label>
-              {menuOpen && (
-                <>
-                  <div class="fullscreen-mask" onClick={() => setMenuOpen(false)} />
-                  <div class="mselect__list">
-                    <table>
-                      <tbody>
-                        {VARIANTS.map(v => (
-                          <tr
-                            class={`mselect__item ${v.key === variant ? 'current' : ''}`}
-                            tabIndex={0}
-                            onClick={() => pick(v.key)}
-                            onKeyDown={e => e.key === 'Enter' && pick(v.key)}
-                          >
-                            <td class="icon"><span data-icon={VARIANT_ICON[v.key]} /></td>
-                            <td class="name">{v.name}</td>
-                            <td class="desc">{v.blurb}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              )}
-            </div>
+            <VariantPicker id="mselect-variant" value={variant} onChange={setVariant} variants={VARIANTS.map(v => v.key)} />
 
             {variant === 'fromPosition' && (
               <div class="config-group">
@@ -269,15 +277,23 @@ const previewFen = (g: GameData, me: Color | undefined): string => {
 };
 
 export function Home({ go, setup }: { go: (hash: string) => void; setup?: boolean }) {
-  usePageCss('lobby');
+  usePageCss('lobby', 'setup');
   const me = playerId();
+  const [variant, setVariantState] = useState<VariantKey>(() => {
+    const saved = prefs().quickVariant as VariantKey;
+    return QUICK_VARIANTS.includes(saved) ? saved : 'standard';
+  });
+  const setVariant = (v: VariantKey) => {
+    setVariantState(v);
+    setPrefs({ quickVariant: v });
+  };
   const [, bump] = useState(0);
   const games = listGames();
   const live = games.filter(g => g.status !== 'ended');
   const [tab, setTab] = useState<'pools' | 'now_playing'>('pools');
 
   const quick = (minutes: number, increment: number) =>
-    go(`#/g/${createGame({ variant: 'standard', clock: { initial: minutes * 60, increment }, color: 'random' })}`);
+    go(`#/g/${createGame({ variant, clock: { initial: minutes * 60, increment }, color: 'random' })}`);
   const openSetup = () => go('#/friend');
 
   const gameLink = (g: GameData) => {
@@ -336,6 +352,11 @@ export function Home({ go, setup }: { go: (hash: string) => void; setup?: boolea
             </button>
           )}
         </div>
+        {tab === 'pools' && (
+          <div class="game-setup lobby-variant">
+            <VariantPicker id="mselect-quick-variant" value={variant} onChange={setVariant} variants={QUICK_VARIANTS} />
+          </div>
+        )}
         {tab === 'pools' ? (
           <div class="lobby__app__content lpools">
             {POOLS.map(([lim, inc]) => (
@@ -377,7 +398,7 @@ export function Home({ go, setup }: { go: (hash: string) => void; setup?: boolea
           </a>
         )}
       </div>
-      {setup && <Setup close={() => go('#/')} go={go} />}
+      {setup && <Setup close={() => go('#/')} go={go} initial={variant} />}
     </main>
   );
 }

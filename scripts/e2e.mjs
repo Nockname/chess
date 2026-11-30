@@ -53,8 +53,8 @@ const pair = async (ctxA, ctxB, query, setup) => {
 
 const custom = (variant, { white = true, unlimited = false } = {}) => async page => {
   await page.click('.lobby__start__button--friend');
-  await page.click('.mselect__label');
-  await page.click(`.mselect__item >> text="${variant}"`);
+  await page.click('.game-setup-dialog .mselect__label');
+  await page.click(`.game-setup-dialog .mselect__item >> text="${variant}"`);
   if (unlimited) await page.click('.time-control-tabs .tabs-horiz button >> text=Unlimited');
   await page.click(white ? 'label[for=color-white]' : 'label[for=color-black]');
   await page.click('.footer .lobby__start__button');
@@ -205,6 +205,21 @@ const custom = (variant, { white = true, unlimited = false } = {}) => async page
   check('game review', /blunder/i.test(summary), summary.slice(0, 120));
   await p.keyboard.press('ArrowDown');
   await shot(p, 'analysis');
+  await ctx.close();
+}
+
+// --- lobby tiles start the variant picked above them ---
+{
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  const [a, b] = await pair(ctx, ctx, 'local', async page => {
+    await page.click('.lobby-variant .mselect__label');
+    await page.click('.lobby-variant .mselect__item >> text="Duck Chess"');
+    await page.click('.lpool >> nth=4');
+  });
+  await b.waitForSelector('.round');
+  const white = (await a.locator('.cg-wrap.orientation-white').count()) > 0 ? a : b;
+  await move(white, 'e2', 'e4');
+  check('quick tile uses chosen variant', (await white.locator('.duck-hint').count()) === 1);
   await ctx.close();
 }
 
