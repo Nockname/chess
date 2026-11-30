@@ -57,7 +57,8 @@ export type Msg =
   | { t: 'move'; ply: number; uci: string; time?: number }
   | { t: 'end'; winner?: Color; reason: Reason }
   | { t: 'offer'; kind: OfferKind; action: 'offer' | 'accept' | 'decline'; game?: GameData }
-  | { t: 'chat'; text: string };
+  | { t: 'chat'; text: string }
+  | { t: 'moretime' };
 
 export const timeControlLabel = (clock?: Clock): string => {
   if (!clock) return '∞';

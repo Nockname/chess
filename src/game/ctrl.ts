@@ -42,6 +42,7 @@ export type GameEvent = 'move' | 'capture' | 'check' | 'start' | 'end' | 'chat' 
 
 /** Grace before claiming a win on the opponent's clock, to absorb network lag. */
 const FLAG_GRACE = 1500;
+const MORE_TIME = 15000;
 
 export class GameCtrl {
   game: GameData | undefined;
@@ -183,9 +184,16 @@ export class GameCtrl {
     const g = this.game;
     if (!g || !color || this.offers[kind] !== opposite(color)) return;
     if (kind === 'rematch') {
+      // Leaving this page closes the connection, so only move on once the
+      // acceptance (which carries the new game) has actually gone out.
       const next = this.makeRematch();
-      this.send({ t: 'offer', kind, action: 'accept', game: next });
-      this.goRematch(next);
+      const sent = this.send({ t: 'offer', kind, action: 'accept', game: next }).then(
+        () => new Promise<void>(resolve => setTimeout(resolve, 300)),
+      );
+      const patience = new Promise<void>(resolve => setTimeout(resolve, 2000));
+      void Promise.race([sent, patience]).then(() => this.goRematch(next));
+      delete this.offers[kind];
+      this.onChange();
       return;
     }
     this.send({ t: 'offer', kind, action: 'accept' });
@@ -196,6 +204,23 @@ export class GameCtrl {
     if (!this.offers[kind]) return;
     delete this.offers[kind];
     this.send({ t: 'offer', kind, action: 'decline' });
+    this.onChange();
+  }
+
+  /** lichess' "give 15 seconds": adds time to the opponent's clock. */
+  giveTime(): void {
+    const color = this.myColor;
+    if (!this.playing || !color || !this.game?.times) return;
+    this.addTime(opposite(color));
+    this.send({ t: 'moretime' });
+  }
+
+  private addTime(color: Color): void {
+    const g = this.game;
+    if (!g?.times || g.status !== 'started') return;
+    g.times[color] += MORE_TIME;
+    g.rev++;
+    this.persist();
     this.onChange();
   }
 
@@ -218,8 +243,8 @@ export class GameCtrl {
 
   // --- internals -----------------------------------------------------------
 
-  private send(msg: Msg, to?: string): void {
-    if (!this.destroyed) this.transport.send(msg, to);
+  private send(msg: Msg, to?: string): Promise<void> {
+    return this.destroyed ? Promise.resolve() : this.transport.send(msg, to);
   }
 
   private sendState(to?: string): void {
@@ -428,6 +453,12 @@ export class GameCtrl {
           } else this.applyAccepted(msg.kind, this.myColor);
         }
         this.onChange();
+        return;
+      }
+      case 'moretime': {
+        // Time can only be given away, never taken: it lands on the receiver's side.
+        const color = this.colorOfPeer(from);
+        if (color && color !== this.myColor) this.addTime(opposite(color));
         return;
       }
       case 'chat': {

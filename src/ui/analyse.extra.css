@@ -1,0 +1,535 @@
+/*
+ * Extra CSS for the analysis board.
+ *
+ * Part 1 is compiled, unmodified, from the vendored lila SCSS that the `analyse.free`
+ * bundle leaves out but this page uses: lib/css/chess/_zh-pocket.scss, analyse/css/_zh.scss
+ * (crazyhouse pockets and their grid areas) and analyse/css/_round-underboard.scss
+ * (computer analysis panel and chart container). Regenerate rather than edit it.
+ *
+ * Part 2, at the bottom, is our own additions for things lila renders differently.
+ */
+
+/* ---------- part 1: compiled from vendor/lila ---------- */
+
+.analyse__underboard__menu > button {
+  font-family: Roboto, sans-serif;
+  font-weight: 300;
+}
+
+.analyse__underboard__menu > button {
+  color: var(--c-font-page);
+}
+
+.analyse__underboard__menu > button {
+  text-shadow: 0 1px 0 var(--c-font-shadow);
+}
+
+.pocket piece::after {
+  box-shadow: 0 3px 5px hsla(0, 0%, 0%, 0.12) inset !important;
+}
+:where(html.light) .pocket piece::after, .pocket :where(html.light) piece::after {
+  box-shadow: 0 3px 5px hsla(0, 0%, 0%, 0.08) inset !important;
+}
+
+#acpl-chart-container-loader span {
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.analyse__underboard__menu > button {
+  white-space: nowrap;
+}
+
+.analyse__underboard__menu > button {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pocket-c2 {
+  position: relative;
+  display: block;
+  height: 0;
+  padding-bottom: 100%;
+  width: 100%;
+}
+
+.gif-export-dialog .gif-actions, .gif-export-dialog .setting, .analyse__underboard .fen-pgn > div, .analyse__underboard__menu {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+}
+
+.gif-export-dialog .gif-options, .gif-export-dialog {
+  display: flex;
+  flex-flow: column;
+}
+
+.pocket.usable piece:not([data-nb="0"]), .pocket piece::after, .pocket, .game-duration, .analyse__underboard__panels {
+  border-radius: var(---ui-roundness, 7px);
+}
+
+.analyse__underboard__menu > button {
+  border-radius: var(---ui-roundness, 7px) var(---ui-roundness, 7px) 0 0;
+}
+
+.game-duration, .analyse__underboard__panels {
+  box-shadow: 0 2px 2px 0 rgba(0, 0, 0, 0.08), 0 3px 1px -2px rgba(0, 0, 0, 0.18), 0 1px 5px 0 rgba(0, 0, 0, 0.1);
+}
+
+:where(html.transp) .game-duration, :where(html.transp) .analyse__underboard__panels {
+  backdrop-filter: blur(6px);
+}
+
+.pocket {
+  display: flex;
+  width: 62.5%;
+  background: #888;
+  margin: auto;
+  justify-content: center;
+}
+@media (min-width: 799.3px), (orientation: landscape) {
+  .pocket {
+    width: 100%;
+    box-shadow: 0 3px 5px rgba(0, 0, 0, 0.3) inset;
+  }
+}
+.pocket-c1 {
+  flex: 0 0 20%;
+  max-width: 10vmin;
+}
+.pocket piece {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  transition: all 150ms ease;
+}
+html:not([dir=rtl]) .pocket piece::after {
+  right: 2;
+}
+html[dir=rtl] .pocket piece::after {
+  left: 2;
+}
+.pocket piece::after {
+  box-shadow: 0 2px 2px 0 rgba(0, 0, 0, 0.08), 0 3px 1px -2px rgba(0, 0, 0, 0.18), 0 1px 5px 0 rgba(0, 0, 0, 0.1);
+  background: var(--c-unread);
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(17, 17, 17, 0.8666666667) !important;
+  content: attr(data-nb);
+  bottom: 2px;
+  position: absolute;
+  line-height: 0.9em;
+  padding: 3px 0.4em;
+  font-weight: bold;
+}
+.pocket piece[data-nb="0"] {
+  cursor: auto;
+  opacity: 0.1;
+}
+.pocket piece[data-nb="0"]::after {
+  content: none;
+}
+.pocket piece.premove {
+  background-color: #555;
+}
+.pocket.usable piece:not([data-nb="0"]) {
+  cursor: pointer;
+  pointer-events: auto;
+}
+.pocket.usable piece:not([data-nb="0"]):hover {
+  background-color: #aaa;
+}
+.blindfold .pocket:not(.usable) {
+  opacity: 0;
+}
+
+.pocket-top {
+  grid-area: pocket-top;
+}
+.pocket-bottom {
+  grid-area: pocket-bot;
+}
+.pocket-c1 {
+  max-width: 60px;
+}
+
+.analyse.variant-crazyhouse {
+  grid-template-rows: auto auto auto auto auto minmax(20em, 30vh);
+  grid-template-areas: "pocket-top" "board" "pocket-bot" "kb-move" "controls" "tools" "side" "round-training" "under" "chat" "uchat";
+}
+@media (min-width: 799.3px), (orientation: landscape) {
+  .analyse.variant-crazyhouse {
+    grid-template-rows: 60px auto 60px;
+    grid-template-areas: "board      gauge pocket-top" "board      gauge tools" "board      gauge pocket-bot" "kb-move    .     controls" "under      .     controls" "under      .     round-training" "under      .     side" "chat       .     side" "uchat      .     side";
+  }
+  .analyse.variant-crazyhouse .analyse__tools {
+    height: auto;
+  }
+}
+@media (min-width: 1259.3px) {
+  .analyse.variant-crazyhouse {
+    grid-template-rows: 60px auto auto 60px;
+    grid-template-areas: "side    . board   gauge pocket-top" "side    . board   gauge tools" "chat    . board   gauge tools" "chat    . board   gauge pocket-bot" "uchat   . kb-move .     controls" "uchat   . under   .     controls" "uchat   . under   .     round-training";
+  }
+}
+
+@media (max-width: 799.29px) and (orientation: portrait) {
+  .pocket-top {
+    margin-bottom: var(---block-gap);
+  }
+  .pocket-bottom {
+    margin-top: var(---block-gap);
+  }
+}
+#acpl-chart-container {
+  cursor: pointer;
+}
+
+.analysis-chart {
+  position: relative;
+}
+.analysis-chart canvas {
+  border-bottom-left-radius: var(---ui-roundness, 7px);
+  border-bottom-right-radius: var(---ui-roundness, 7px);
+  transition: opacity 150ms, background-color 150ms;
+}
+.analysis-chart.study__server-eval canvas {
+  border-top-left-radius: var(---ui-roundness, 7px);
+  border-top-right-radius: var(---ui-roundness, 7px);
+}
+.analysis-chart:has(#acpl-chart-container-loader) .analysis-chart-actions {
+  display: none;
+}
+
+.analysis-chart-actions {
+  border-radius: var(---ui-roundness, 7px);
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+  inset: 0;
+  padding: 4px;
+  display: flex;
+  align-items: start;
+  justify-content: end;
+  gap: 4px;
+}
+.analysis-chart-actions i,
+.analysis-chart-actions button {
+  border-radius: var(---ui-roundness, 7px);
+  pointer-events: auto;
+  padding: 5px;
+  border: 1px solid hsl(from var(--c-font-dim) h s l/0.5);
+  background: var(--c-dimmer);
+  color: var(--c-font-dim);
+  opacity: 0.8;
+  font-size: 14px;
+}
+.analysis-chart-actions i::before,
+.analysis-chart-actions button::before {
+  vertical-align: top;
+}
+.analysis-chart-actions .delete {
+  color: var(--c-bad);
+}
+@media (hover: hover) and (pointer: fine) {
+  .analysis-chart-actions :where(i, button):hover {
+    opacity: 1;
+  }
+  .analysis-chart-actions :where(i, button):hover:not(.delete) {
+    color: var(--c-primary);
+    border-color: hsl(from var(--c-primary) h s l/0.5);
+  }
+  .analysis-chart-actions :where(i, button):hover.delete {
+    border-color: hsl(from var(--c-bad) h s l/0.5);
+  }
+}
+
+#acpl-chart-container-loader {
+  padding-inline: 0 10px;
+  padding-top: 7px;
+  padding-bottom: 7px;
+  font-size: 0.9em;
+  position: absolute;
+  top: 91px;
+  left: 0;
+  background: var(--c-bg-box);
+  line-height: 20px;
+  box-shadow: 2px 3px 5px rgba(0, 0, 0, 0.3);
+  display: flex;
+  border: 1px solid var(--c-border);
+  border-radius: 0 99px 99px 0;
+}
+#acpl-chart-container-loader span {
+  margin-inline-start: 7px;
+  opacity: 1;
+  transition: 0.5s;
+  width: 100px;
+  display: block;
+}
+.analyse__underboard:hover #acpl-chart-container-loader span {
+  margin-inline-start: 0;
+  width: 0;
+  opacity: 0;
+}
+#acpl-chart-container-loader .spinner {
+  width: 32px;
+  height: 32px;
+  display: inline-block;
+  margin-inline-start: 10px;
+}
+
+.comp-off .analyse__underboard__menu .computer-analysis {
+  opacity: 0.5;
+}
+.comp-off .analyse__underboard__menu .computer-analysis:hover {
+  opacity: 0.75;
+}
+
+.analyse__underboard__menu {
+  justify-content: center;
+  align-items: flex-start;
+}
+.analyse__underboard__menu > button {
+  flex: 1 1 0;
+  text-align: center;
+  font-size: 0.9em;
+  padding: 0.4em 0.1em;
+  cursor: pointer;
+  position: relative;
+  border-bottom: 1px solid var(--c-border);
+}
+.analyse__underboard__menu > button:hover {
+  background: var(--c-body-gradient);
+}
+.analyse__underboard__menu > button.active {
+  border-color: var(--c-accent);
+}
+.analyse-hunter .analyse__underboard__menu {
+  display: none;
+}
+.analyse__underboard__panels {
+  ---panel-height: 30vh;
+}
+@media (min-width: 799.3px), (orientation: landscape) {
+  .analyse__underboard__panels {
+    ---panel-height: 240px;
+  }
+}
+.analyse__underboard__panels {
+  background: var(--c-bg-box);
+}
+.analyse__underboard__panels > div {
+  max-height: var(---panel-height);
+  display: none;
+  text-align: left;
+}
+.analyse__underboard__panels > div.active {
+  display: block;
+}
+.analyse__underboard__panels .crosstable table {
+  margin-top: 60px;
+}
+.analyse-hunter .analyse__underboard__panels > div {
+  display: block;
+}
+.analyse:not(.analyse-hunter) .analyse__underboard__panels {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.analyse__underboard .ctable {
+  align-items: flex-start;
+  justify-content: center;
+  margin: 0 1em;
+  padding: 1em 0;
+}
+.analyse__underboard .ctable.active {
+  display: flex;
+}
+.analyse__underboard .computer-analysis.active, .analyse-hunter .analyse__underboard .computer-analysis {
+  display: flex;
+  place-content: start center;
+  align-items: start;
+  position: relative;
+  gap: 2em;
+}
+.analyse__underboard .computer-analysis.active button, .analyse-hunter .analyse__underboard .computer-analysis button {
+  margin: 2em 0;
+}
+.analyse__underboard .fen-pgn {
+  overflow-x: visible;
+  overflow-y: auto;
+  font-size: 0.9em;
+  padding: 1em 1em 0;
+}
+.analyse__underboard .fen-pgn > div {
+  gap: 1em;
+  margin-bottom: 1em;
+}
+.analyse__underboard .fen-pgn .copy-me {
+  flex: 1 1 auto;
+}
+.analyse__underboard .fen-pgn .pgn {
+  white-space: pre-wrap;
+  font-family: monospace;
+  direction: ltr;
+}
+.analyse__underboard__fen {
+  width: 100%;
+}
+
+#acpl-chart-container,
+#movetimes-chart-container {
+  width: 100%;
+  height: var(---panel-height);
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0) 20%, rgba(128, 128, 128, 0.2) 50%, rgba(255, 255, 255, 0) 80%, rgba(255, 255, 255, 0) 100%);
+  overflow: hidden;
+  position: relative;
+  cursor: pointer;
+}
+
+.game-duration {
+  position: absolute;
+  bottom: 1ch;
+  right: 1ch;
+  padding: 0.1em 0.6em;
+  background: var(--c-bg-box);
+  pointer-events: none;
+  font-size: 0.9em;
+}
+
+.gif-export-dialog {
+  gap: 1.5em;
+}
+.gif-export-dialog .gif-options {
+  gap: 0.8em;
+}
+.gif-export-dialog .setting {
+  gap: 1em;
+}
+.gif-export-dialog .setting label {
+  cursor: pointer;
+  user-select: none;
+}
+.gif-export-dialog .gif-actions {
+  gap: 1em;
+}
+
+/* ---------- part 2: our additions ---------- */
+
+/*
+ * lila sets the board zoom as an inline `---zoom` on <body> (80 unless the user changed
+ * it); the uniboard layout is undefined without it. Zero specificity, so a value set by
+ * the page shell wins.
+ */
+:where(body) {
+  ---zoom: 80;
+}
+
+/* The panel has no tab bar above it here, so it keeps its rounded top corners. */
+.analyse:not(.analyse-hunter) .analyse__underboard__panels {
+  border-radius: var(---ui-roundness, 7px);
+  margin-bottom: 1.5em;
+}
+
+/* Advantage chart: an inline SVG where lila draws on a canvas. */
+#acpl-chart {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#acpl-chart .white-area {
+  fill: rgb(255 255 255 / 0.3);
+}
+
+#acpl-chart .black-area {
+  fill: rgb(0 0 0 / 0.9);
+}
+
+:where(html.light) #acpl-chart .white-area {
+  fill: #fff;
+}
+
+:where(html.light) #acpl-chart .black-area {
+  fill: rgb(0 0 0 / 0.2);
+}
+
+#acpl-chart line,
+#acpl-chart polyline {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+#acpl-chart .advantage {
+  stroke: #d85000;
+  stroke-width: 1px;
+  stroke-linejoin: round;
+}
+
+#acpl-chart .zero {
+  stroke: var(--c-font-dimmer);
+  stroke-width: 1px;
+  opacity: 0.5;
+}
+
+#acpl-chart .cursor {
+  stroke: #d85000;
+  stroke-width: 2px;
+  opacity: 0.8;
+}
+
+#acpl-chart .point {
+  stroke-width: 6px;
+  stroke-linecap: round;
+}
+
+#acpl-chart .point.inaccuracy {
+  stroke: var(--c-inaccuracy);
+}
+
+#acpl-chart .point.mistake {
+  stroke: var(--c-mistake);
+}
+
+#acpl-chart .point.blunder {
+  stroke: var(--c-blunder);
+}
+
+/* A plain ring where lila shows its logo spinner. */
+#acpl-chart-container-loader .spinner {
+  box-sizing: border-box;
+  margin: 4px 0 4px 10px;
+  border: 3px solid var(--c-border);
+  border-top-color: var(--c-primary);
+  border-radius: 50%;
+  animation: analyse-spin 0.9s linear infinite;
+}
+
+@keyframes analyse-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Players and result of a stored game, under the variant selector. */
+.analyse__game {
+  margin-top: 1em;
+  padding: 0.8em 1em;
+  border-radius: var(---ui-roundness, 7px);
+  background: var(--c-bg-box);
+}
+
+.analyse__game .player {
+  display: block;
+  line-height: 1.8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.analyse__game .status {
+  margin-top: 0.4em;
+  padding-top: 0.4em;
+  border-top: 1px solid var(--c-border);
+  text-align: center;
+  font-weight: bold;
+}

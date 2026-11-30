@@ -1,166 +1,383 @@
+// Lobby and the "challenge a friend" dialog, in lichess' markup (ui/lobby in lila).
+import { Chessground } from 'chessground';
+import type { Key } from 'chessground/types';
+import { makeBoardFen } from 'chessops/fen';
 import type { Color } from 'chessops/types';
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { usePageCss } from '../css';
 import { createGame, scoreText } from '../game/ctrl';
-import { speedName, timeControlLabel, type Clock } from '../game/types';
-import { makePos, VARIANTS, variantInfo, type VariantKey } from '../rules/pos';
+import { speedName, type Clock, type GameData } from '../game/types';
+import { licon } from '../licon';
+import { makePos, replay, VARIANTS, variantInfo, type VariantKey } from '../rules/pos';
 import { forgetGame, listGames, playerId } from '../store';
 
-const PRESETS: [number, number][] = [
+const POOLS: [number, number][] = [
   [1, 0], [2, 1], [3, 0],
   [3, 2], [5, 0], [5, 3],
   [10, 0], [10, 5], [15, 10],
   [30, 0], [30, 20],
 ];
 
-// The same slider steps lichess offers.
+const PRESETS: [number, number][] = [
+  [1, 0], [2, 1], [3, 0], [3, 2], [5, 0], [5, 3], [10, 0], [10, 5], [15, 10], [30, 0],
+];
+
+// lichess' slider steps.
 const MINUTES = [0, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 25, 30, 35, 40, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180];
 const INCREMENTS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 25, 30, 35, 40, 45, 60, 90, 120, 150, 180];
 
-const fmtMinutes = (m: number) => (m === 0.25 ? '¼' : m === 0.5 ? '½' : m === 0.75 ? '¾' : String(m));
+const showTime = (m: number) => (m === 0.25 ? '¼' : m === 0.5 ? '½' : m === 0.75 ? '¾' : String(m));
+
+export const VARIANT_ICON: Record<VariantKey, string> = {
+  standard: licon.CrownElite,
+  chess960: licon.DieSix,
+  kingOfTheHill: licon.FlagKingHill,
+  antichess: licon.Antichess,
+  atomic: licon.Atom,
+  threeCheck: licon.ThreeCheckStack,
+  horde: licon.Keypad,
+  racingKings: licon.FlagRacingKings,
+  crazyhouse: licon.Crazyhouse,
+  fromPosition: licon.Pencil,
+  fogOfWar: licon.Eye,
+  duck: licon.Feather,
+};
+
+type TimeMode = 'realTime' | 'unlimited';
+type ColorChoice = Color | 'random';
+const COLOR_NAMES: Record<ColorChoice, string> = { white: 'White', random: 'Random side', black: 'Black' };
 
 function Setup({ close, go }: { close: () => void; go: (hash: string) => void }) {
+  usePageCss('setup');
+  const dialog = useRef<HTMLDialogElement>(null);
   const [variant, setVariant] = useState<VariantKey>('standard');
-  const [fen, setFen] = useState(variantInfo('standard').fen);
-  const [timed, setTimed] = useState(true);
-  const [minIdx, setMinIdx] = useState(MINUTES.indexOf(5));
-  const [incIdx, setIncIdx] = useState(INCREMENTS.indexOf(3));
-  const minutes = MINUTES[minIdx];
-  const increment = INCREMENTS[incIdx];
-  const fenOk = variant !== 'fromPosition' || !!makePos('fromPosition', fen);
-  const clockOk = !timed || minutes > 0 || increment > 0;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [fen, setFen] = useState('');
+  const [mode, setMode] = useState<TimeMode>('realTime');
+  const [timeV, setTimeV] = useState(MINUTES.indexOf(5));
+  const [incV, setIncV] = useState(INCREMENTS.indexOf(3));
+  const [color, setColor] = useState<ColorChoice>('random');
+  const minutes = MINUTES[timeV];
+  const increment = INCREMENTS[incV];
+  const fenOk = variant !== 'fromPosition' || (!!fen && !!makePos('fromPosition', fen));
+  const clockOk = mode !== 'realTime' || minutes > 0 || increment > 0;
+  const valid = fenOk && clockOk;
 
-  const start = (color: Color | 'random') => {
-    const clock: Clock | undefined = timed ? { initial: Math.round(minutes * 60), increment } : undefined;
+  useEffect(() => {
+    const el = dialog.current;
+    if (el && !el.open) el.showModal();
+  }, []);
+
+  const submit = () => {
+    if (!valid) return;
+    const clock: Clock | undefined = mode === 'realTime' ? { initial: Math.round(minutes * 60), increment } : undefined;
     go(`#/g/${createGame({ variant, fen, clock, color })}`);
   };
 
+  const pick = (v: VariantKey) => {
+    setVariant(v);
+    setMenuOpen(false);
+  };
+
   return (
-    <div class="modal-back" onClick={close}>
-      <div class="modal" onClick={e => e.stopPropagation()}>
-        <button class="modal-close" onClick={close}>✕</button>
-        <h2>Play with a friend</h2>
-        <div class="field">
-          <label>Variant</label>
-          <select value={variant} onChange={e => setVariant((e.target as HTMLSelectElement).value as VariantKey)}>
-            {VARIANTS.map(v => (
-              <option value={v.key}>{v.name}</option>
-            ))}
-          </select>
-        </div>
-        <p class="muted blurb">{variantInfo(variant).blurb}</p>
-        {variant === 'fromPosition' && (
-          <div class="field">
-            <label>FEN</label>
-            <input class={fenOk ? '' : 'invalid'} value={fen} spellcheck={false} onInput={e => setFen((e.target as HTMLInputElement).value.trim())} />
+    <dialog
+      ref={dialog}
+      class="game-setup-dialog"
+      aria-labelledby="lobby-setup-modal-title"
+      aria-modal="true"
+      onClose={close}
+      onClick={e => e.target === dialog.current && close()}
+    >
+      <div class="close-button-anchor">
+        <button class="close-button" data-icon={licon.X} aria-label="Close" onClick={close} />
+      </div>
+      <div class="scrollable">
+        <div class="dialog-content game-setup">
+          <h2 id="lobby-setup-modal-title">Challenge a friend</h2>
+          <div class="setup-content">
+            <div class={`mselect ${menuOpen ? 'mselect__active' : ''}`}>
+              <input class="mselect__toggle" type="checkbox" id="mselect-variant" checked={menuOpen} onChange={() => setMenuOpen(o => !o)} />
+              <label class="mselect__label" for="mselect-variant">
+                <span class="icon" data-icon={VARIANT_ICON[variant]} />
+                <div class="text">
+                  <span class="name">{variantInfo(variant).name}</span>
+                  <span class="desc">{variantInfo(variant).blurb}</span>
+                </div>
+              </label>
+              {menuOpen && (
+                <>
+                  <div class="fullscreen-mask" onClick={() => setMenuOpen(false)} />
+                  <div class="mselect__list">
+                    <table>
+                      <tbody>
+                        {VARIANTS.map(v => (
+                          <tr
+                            class={`mselect__item ${v.key === variant ? 'current' : ''}`}
+                            tabIndex={0}
+                            onClick={() => pick(v.key)}
+                            onKeyDown={e => e.key === 'Enter' && pick(v.key)}
+                          >
+                            <td class="icon"><span data-icon={VARIANT_ICON[v.key]} /></td>
+                            <td class="name">{v.name}</td>
+                            <td class="desc">{v.blurb}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {variant === 'fromPosition' && (
+              <div class="config-group">
+                <div class="fen__form">
+                  <input
+                    id="fen-input"
+                    class={fen && !fenOk ? 'failure' : ''}
+                    placeholder="Paste the FEN text here"
+                    value={fen}
+                    spellcheck={false}
+                    onInput={e => setFen((e.target as HTMLInputElement).value.replace(/_/g, ' ').trim())}
+                  />
+                </div>
+                {fen && fenOk && (
+                  <a class="fen__board">
+                    <MiniBoard fen={fen} orientation={color === 'black' ? 'black' : 'white'} tag="div" extraClass="position" />
+                  </a>
+                )}
+              </div>
+            )}
+
+            <div class="config-group time-control-tabs">
+              <div class="tabs-horiz" role="tablist">
+                {(['unlimited', 'realTime'] as const).map(m => (
+                  <button role="tab" tabIndex={mode === m ? 0 : -1} aria-selected={mode === m} class={mode === m ? 'active' : ''} onClick={() => setMode(m)}>
+                    {m === 'realTime' ? 'Real time' : 'Unlimited'}
+                  </button>
+                ))}
+              </div>
+              {mode === 'realTime' ? (
+                <div class="time-panel" role="tabpanel">
+                  <div class="sliders-grid">
+                    <div class="slider-container">
+                      <div class="label-row">
+                        <label for="gameTime">
+                          Minutes per side
+                          <span class="val-box">{showTime(minutes)}</span>
+                        </label>
+                      </div>
+                      <input class={`range ${clockOk ? '' : 'failure'}`} type="range" min={0} max={38} value={timeV} id="gameTime" onInput={e => setTimeV(+(e.target as HTMLInputElement).value)} />
+                    </div>
+                    <div class="slider-separator">+</div>
+                    <div class="slider-container">
+                      <div class="label-row">
+                        <label for="increment">
+                          <span class="val-box">{increment}</span>
+                          Increment in seconds
+                        </label>
+                      </div>
+                      <input class={`range ${clockOk ? '' : 'failure'}`} type="range" min={0} max={30} value={incV} id="increment" onInput={e => setIncV(+(e.target as HTMLInputElement).value)} />
+                    </div>
+                  </div>
+                  <div class="presets">
+                    {PRESETS.map(([lim, inc]) => (
+                      <button
+                        class={`preset-btn ${minutes === lim && increment === inc ? 'active' : ''}`}
+                        onClick={() => {
+                          setTimeV(MINUTES.indexOf(lim));
+                          setIncV(INCREMENTS.indexOf(inc));
+                        }}
+                      >
+                        {showTime(lim)}+{inc}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div class="time-panel" role="tabpanel">
+                  No clock: both players can take as long as they like on every move.
+                </div>
+              )}
+            </div>
+
+            <div class="config-group">
+              <div class="label">Side</div>
+              <group class="radio color-picker color-cards">
+                {(['white', 'random', 'black'] as const).map(c => (
+                  <div>
+                    <input id={`color-${c}`} name="color" type="radio" value={c} checked={color === c} onChange={() => setColor(c)} />
+                    <label for={`color-${c}`}>
+                      <div class={`color-picker__button ${c}`}>
+                        <icon />
+                      </div>
+                      <span class="text">{COLOR_NAMES[c]}</span>
+                    </label>
+                  </div>
+                ))}
+              </group>
+            </div>
           </div>
-        )}
-        <div class="field">
-          <label>Time control</label>
-          <select value={timed ? 'clock' : 'none'} onChange={e => setTimed((e.target as HTMLSelectElement).value === 'clock')}>
-            <option value="clock">Real time</option>
-            <option value="none">Unlimited</option>
-          </select>
-        </div>
-        {timed && (
-          <>
-            <div class="slider">
-              <span>Minutes per side: <b>{fmtMinutes(minutes)}</b></span>
-              <input type="range" min={0} max={MINUTES.length - 1} value={minIdx} onInput={e => setMinIdx(+(e.target as HTMLInputElement).value)} />
-            </div>
-            <div class="slider">
-              <span>Increment in seconds: <b>{increment}</b></span>
-              <input type="range" min={0} max={INCREMENTS.length - 1} value={incIdx} onInput={e => setIncIdx(+(e.target as HTMLInputElement).value)} />
-            </div>
-            <p class="muted blurb">
-              {clockOk ? `${fmtMinutes(minutes)}+${increment} • ${speedName({ initial: minutes * 60, increment })}` : 'Pick some time or an increment'}
-            </p>
-          </>
-        )}
-        <div class="color-pick">
-          <button title="Black" disabled={!fenOk || !clockOk} onClick={() => start('black')}><i class="side-king black" /></button>
-          <button title="Random side" class="random" disabled={!fenOk || !clockOk} onClick={() => start('random')}><i class="side-king random" /></button>
-          <button title="White" disabled={!fenOk || !clockOk} onClick={() => start('white')}><i class="side-king white" /></button>
+          <div class="footer">
+            <button
+              class={`button button-metal lobby__start__button lobby__start__button--friend ${valid ? '' : 'disabled'}`}
+              disabled={!valid}
+              onClick={submit}
+            >
+              Challenge a friend
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
 
-export function Home({ go }: { go: (hash: string) => void }) {
-  const [setup, setSetup] = useState(false);
-  const [, bump] = useState(0);
+function MiniBoard({ fen, orientation, lastMove, tag = 'span', extraClass = '' }: { fen: string; orientation: Color; lastMove?: string; tag?: 'span' | 'div'; extraClass?: string }) {
+  const el = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!el.current) return;
+    const piece = lastMove?.split(',')[0];
+    const cg = Chessground(el.current, {
+      fen: fen.split(' ')[0].replace('*', '1'),
+      orientation,
+      viewOnly: true,
+      coordinates: false,
+      drawable: { enabled: false, visible: false },
+      lastMove: piece && piece[1] !== '@' ? [piece.slice(0, 2) as Key, piece.slice(2, 4) as Key] : undefined,
+    });
+    return () => cg.destroy();
+  }, [fen, orientation, lastMove]);
+  const Tag = tag as 'span';
+  return <Tag class={`mini-board cg-wrap is2d ${extraClass}`} ref={el as preact.RefObject<HTMLSpanElement>} />;
+}
+
+/** What the lobby may show of a game: in a live fog-of-war game, only your own army. */
+const previewFen = (g: GameData, me: Color | undefined): string => {
+  const r = replay(g.variant, g.fen, g.moves);
+  if (!r) return g.fen;
+  if (g.variant === 'fogOfWar' && g.status !== 'ended' && r.pos.visible) {
+    const board = r.pos.board.clone();
+    const visible = me ? r.pos.visible(me) : new Set<string>();
+    for (let sq = 0; sq < 64; sq++) {
+      const name = 'abcdefgh'[sq % 8] + (Math.floor(sq / 8) + 1);
+      if (!visible.has(name)) board.take(sq);
+    }
+    return makeBoardFen(board);
+  }
+  return r.pos.fen();
+};
+
+export function Home({ go, setup }: { go: (hash: string) => void; setup?: boolean }) {
+  usePageCss('lobby');
   const me = playerId();
+  const [, bump] = useState(0);
   const games = listGames();
+  const live = games.filter(g => g.status !== 'ended');
+  const [tab, setTab] = useState<'pools' | 'now_playing'>('pools');
 
   const quick = (minutes: number, increment: number) =>
     go(`#/g/${createGame({ variant: 'standard', clock: { initial: minutes * 60, increment }, color: 'random' })}`);
+  const openSetup = () => go('#/friend');
+
+  const gameLink = (g: GameData) => {
+    const color: Color | undefined = g.players.white === me ? 'white' : g.players.black === me ? 'black' : undefined;
+    const oppId = color === 'white' ? g.players.black : g.players.white;
+    const r = replay(g.variant, g.fen, g.moves);
+    const myTurn = g.status === 'started' && !!color && r?.pos.turn === color;
+    const fog = g.variant === 'fogOfWar' && g.status !== 'ended';
+    return (
+      <a class={g.variant} href={`#/g/${g.id}`} key={g.id + g.moves.length}>
+        <MiniBoard fen={previewFen(g, color)} orientation={color ?? 'white'} lastMove={fog ? undefined : g.moves[g.moves.length - 1]} />
+        <span class="meta">
+          {(oppId && g.names[oppId]) || (oppId ? 'Anonymous' : 'Waiting for opponent')}
+          <span class="indicator">
+            {g.status === 'ended' ? scoreText(g) : myTurn ? 'Your turn' : ' '}
+          </span>
+        </span>
+      </a>
+    );
+  };
 
   return (
     <main class="lobby">
-      <div class="lobby-side">
-        <div class="box intro">
-          <h2>Chess with friends</h2>
-          <p>
-            No accounts, no server. Create a game, send the link to a friend, and your two browsers connect
-            directly to each other.
-          </p>
-        </div>
-      </div>
-      <div class="lobby-app">
-        <div class="lobby-tabs"><span class="active">Quick game</span></div>
-        <div class="pool">
-          {PRESETS.map(([m, i]) => (
-            <button onClick={() => quick(m, i)}>
-              <span class="clock">{m}+{i}</span>
-              <span class="perf">{speedName({ initial: m * 60, increment: i })}</span>
-            </button>
-          ))}
-          <button onClick={() => setSetup(true)}>
-            <span class="perf custom">Custom</span>
+      <div class="lobby__table">
+        <div class="lobby__start">
+          <button class="button button-metal lobby__start__button lobby__start__button--friend" type="button" onClick={openSetup}>
+            Challenge a friend
+          </button>
+          <button class="button button-metal lobby__start__button lobby__start__button--ai" type="button" onClick={() => go('#/analysis')}>
+            Analysis board
           </button>
         </div>
-      </div>
-      <div class="lobby-buttons">
-        <button class="button big" onClick={() => setSetup(true)}>Play with a friend</button>
-        <button class="button big" onClick={() => go('#/analysis')}>Analysis board</button>
-        <p class="muted">Variants: {VARIANTS.filter(v => v.key !== 'standard' && v.key !== 'fromPosition').map(v => v.name).join(', ')}.</p>
-      </div>
-      {games.length > 0 && (
-        <div class="lobby-games box">
-          <h3>Your games</h3>
-          <table>
-            <tbody>
-              {games.map(g => {
-                const color = g.players.white === me ? 'white' : g.players.black === me ? 'black' : undefined;
-                const oppId = color === 'white' ? g.players.black : g.players.white;
-                return (
-                  <tr onClick={() => go(`#/g/${g.id}`)}>
-                    <td><i class={`dot ${color ?? 'spectator'}`} /></td>
-                    <td>{timeControlLabel(g.clock)}</td>
-                    <td>{variantInfo(g.variant).name}</td>
-                    <td>vs {(oppId && g.names[oppId]) || (oppId ? 'Anonymous' : '—')}</td>
-                    <td>{g.status === 'created' ? 'Waiting for opponent' : g.status === 'started' ? `Playing • move ${Math.floor(g.moves.length / 2) + 1}` : scoreText(g)}</td>
-                    <td class="muted">{new Date(g.createdAt).toLocaleDateString()}</td>
-                    <td>
-                      <button
-                        title="Remove from this list"
-                        onClick={e => {
-                          e.stopPropagation();
-                          forgetGame(g.id);
-                          bump(n => n + 1);
-                        }}
-                      >
-                        ✕
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div class="lobby__counters">
+          <a>
+            <strong>{live.length}</strong> {live.length === 1 ? 'game' : 'games'} in play
+          </a>
+          <a>
+            <strong>{VARIANTS.length}</strong> variants
+          </a>
         </div>
-      )}
-      {setup && <Setup close={() => setSetup(false)} go={go} />}
+      </div>
+      <div class="lobby__side">
+        <div class="about-side">
+          Chess with friends, peer-to-peer: no accounts and no server. Create a game, send the link, and your
+          two browsers connect directly to each other. <a href="#/analysis">Analysis board...</a>
+        </div>
+      </div>
+      <div class={`lobby__app lobby__app-${tab} lck-${tab}`}>
+        <div class="tabs-horiz" role="tablist">
+          <button role="tab" class={tab === 'pools' ? 'active' : ''} onClick={() => setTab('pools')}>
+            Quick pairing
+          </button>
+          {(games.length > 0 || tab === 'now_playing') && (
+            <button role="tab" class={tab === 'now_playing' ? 'active' : ''} onClick={() => setTab('now_playing')}>
+              {games.length} {games.length === 1 ? 'game' : 'games'}
+            </button>
+          )}
+        </div>
+        {tab === 'pools' ? (
+          <div class="lobby__app__content lpools">
+            {POOLS.map(([lim, inc]) => (
+              <div
+                class="lpool"
+                role="button"
+                tabIndex={0}
+                data-id={`${lim}+${inc}`}
+                onClick={() => quick(lim, inc)}
+                onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && quick(lim, inc)}
+              >
+                <div class="clock">{lim}+{inc}</div>
+                <div class="perf">{speedName({ initial: lim * 60, increment: inc })}</div>
+              </div>
+            ))}
+            <div class="lpool" role="button" tabIndex={0} data-id="custom" onClick={openSetup} onKeyDown={e => e.key === 'Enter' && openSetup()}>
+              Custom
+            </div>
+          </div>
+        ) : (
+          <div class="lobby__app__content lnow_playing">
+            <div class="now-playing">{games.map(gameLink)}</div>
+          </div>
+        )}
+      </div>
+      <div class="lobby__about">
+        <a href="#/friend">Challenge a friend</a>
+        <a href="#/analysis">Analysis board</a>
+        <a href="https://github.com/Nockname/chess" target="_blank" rel="noopener">Source code</a>
+        {games.length > 0 && (
+          <a
+            onClick={() => {
+              if (!confirm('Remove all finished games from this browser?')) return;
+              games.filter(g => g.status === 'ended').forEach(g => forgetGame(g.id));
+              bump(n => n + 1);
+            }}
+          >
+            Clear finished games
+          </a>
+        )}
+      </div>
+      {setup && <Setup close={() => go('#/')} go={go} />}
     </main>
   );
 }

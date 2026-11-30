@@ -2,10 +2,14 @@
 
 Play chess and chess variants with a friend, peer-to-peer. There is no backend:
 the site is a folder of static files, and the two browsers talk to each other
-directly over WebRTC. Built on the open-source libraries behind lichess
-([chessground](https://github.com/lichess-org/chessground) for the board,
-[chessops](https://github.com/niklasf/chessops) for the rules) and
-[Stockfish](https://github.com/nmrugg/stockfish.js) compiled to WebAssembly.
+directly over WebRTC.
+
+The interface is built from [lichess](https://github.com/lichess-org/lila)'s own open-source
+stylesheets, icon font, fonts, piece set and sounds (vendored in `vendor/lila` and `public/lila`),
+on top of the libraries lichess itself uses: [chessground](https://github.com/lichess-org/chessground)
+for the board and [chessops](https://github.com/niklasf/chessops) for the rules, with
+[Stockfish](https://github.com/nmrugg/stockfish.js) compiled to WebAssembly for analysis.
+This project is not affiliated with lichess and does not use its name or logo.
 
 ## What's in it
 
@@ -42,7 +46,7 @@ directly over WebRTC. Built on the open-source libraries behind lichess
 ## Development
 
 ```sh
-npm install      # also copies the Stockfish build into public/engine
+npm install      # also copies Stockfish into public/engine and compiles the lichess CSS into src/lila
 npm run dev
 npm test         # rules + PGN unit tests
 npm run build    # static site in dist/
@@ -65,4 +69,8 @@ WebRTC, and `?pid=alice` overrides the browser identity so two tabs can play eac
 
 ## License
 
-GPL-3.0-or-later, as required by chessground, chessops and Stockfish.
+AGPL-3.0-or-later (see `LICENSE`), because the vendored lichess UI code is AGPL. The source of the
+deployed site is this repository. Third-party pieces keep their own licenses: see
+`vendor/lila/COPYING.md` (lila and its fonts, pieces and sounds; pinned at the commit in
+`vendor/lila/UPSTREAM_COMMIT`), chessground and chessops (GPL-3.0-or-later), Stockfish (GPL-3.0),
+Trystero (MIT).

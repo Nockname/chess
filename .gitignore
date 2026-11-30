@@ -1,5 +1,7 @@
 node_modules
 dist
 public/engine
+src/lila
+vendor/lila/ui/lib/css/theme/gen
 .DS_Store
 *.local

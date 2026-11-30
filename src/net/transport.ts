@@ -5,7 +5,8 @@
 import { joinRoom } from 'trystero';
 
 export interface Transport {
-  send(msg: unknown, to?: string): void;
+  /** Resolves once the message has been handed to the data channel. */
+  send(msg: unknown, to?: string): Promise<void>;
   onMessage(cb: (msg: any, from: string) => void): void;
   onJoin(cb: (peer: string) => void): void;
   onLeave(cb: (peer: string) => void): void;
@@ -30,9 +31,8 @@ const rtcTransport = (room: string): Transport => {
   r.onError(e => console.warn('[p2p]', e.code, e.message));
   const action = r.makeAction<any>('m');
   return {
-    send: (msg, to) => {
-      action.send(msg, to ? { target: to } : undefined).catch(e => console.warn('[p2p] send failed', e));
-    },
+    send: (msg, to) =>
+      action.send(msg, to ? { target: to } : undefined).catch(e => console.warn('[p2p] send failed', e)),
     onMessage: cb => void action.onMessage((data, ctx) => cb(data, ctx.peerId)),
     onJoin: cb => void r.onPeerJoin(ctx => cb(ctx.peerId)),
     onLeave: cb => void r.onPeerLeave(ctx => cb(ctx.peerId)),
@@ -64,7 +64,10 @@ const localTransport = (room: string): Transport => {
   window.addEventListener('pagehide', leave);
   setTimeout(() => bc.postMessage({ k: 'join', from: self }), 0);
   return {
-    send: (msg, to) => bc.postMessage({ k: 'msg', from: self, to, msg }),
+    send: (msg, to) => {
+      bc.postMessage({ k: 'msg', from: self, to, msg });
+      return Promise.resolve();
+    },
     onMessage: cb => void (onMsg = cb),
     onJoin: cb => void (onJoin = cb),
     onLeave: cb => void (onLeave = cb),

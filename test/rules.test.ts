@@ -141,3 +141,18 @@ describe('tree + pgn', () => {
     expect(mainline(back.root).length).toBe(6);
   });
 });
+
+describe('fog of war vision', () => {
+  it('pawns see enemy pieces they could capture, on either turn', () => {
+    for (const turn of ['w', 'b']) {
+      const white = makePos('fogOfWar', `4k3/8/8/3n1n2/4P3/8/8/4K3 ${turn} - - 0 1`)!.visible!('white');
+      expect(white.has('d5') && white.has('f5') && white.has('e5')).toBe(true);
+      const black = makePos('fogOfWar', `4k3/8/8/4p3/3N1N2/8/8/4K3 ${turn} - - 0 1`)!.visible!('black');
+      expect(black.has('d4') && black.has('f4') && black.has('e4')).toBe(true);
+    }
+  });
+  it('an empty diagonal or a blocked square ahead stays hidden', () => {
+    const v = makePos('fogOfWar', '4k3/8/8/4n3/4P3/8/8/4K3 w - - 0 1')!.visible!('white');
+    expect(v.has('d5') || v.has('f5') || v.has('e5')).toBe(false);
+  });
+});

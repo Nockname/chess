@@ -39,7 +39,18 @@ const lastMoveKeys = (uci: string | undefined): Key[] | undefined => {
 
 const POCKET_ROLES: Role[] = ['pawn', 'knight', 'bishop', 'rook', 'queen'];
 
-export function Board(props: BoardProps) {
+export interface BoardView {
+  /** `div.cg-wrap` plus overlays; put it inside lichess' `.main-board` container. */
+  board: preact.ComponentChildren;
+  /** Crazyhouse pocket in lichess markup, or null when the variant has none. */
+  pocket: (position: 'top' | 'bottom') => preact.ComponentChildren;
+}
+
+/**
+ * The board, split into the pieces lichess lays out separately: the board itself
+ * and the two crazyhouse pockets (which live in the surrounding page grid).
+ */
+export function useBoard(props: BoardProps): BoardView {
   const el = useRef<HTMLDivElement>(null);
   const cg = useRef<Api | undefined>(undefined);
   const latest = useRef(props);
@@ -70,6 +81,7 @@ export function Board(props: BoardProps) {
     if (!el.current) return;
     cg.current = Chessground(el.current, {
       animation: { duration: 200 },
+      addDimensionsCssVarsTo: document.body,
       movable: { free: false, showDests: true, rookCastle: true },
       draggable: { showGhost: true },
       drawable: { enabled: true },
@@ -115,6 +127,7 @@ export function Board(props: BoardProps) {
       check: shown.isCheck() ? shown.turn : false,
       lastMove: last,
       coordinates: prefs().coords,
+      coordinatesOnSquares: false,
       highlight: { custom },
       movable: {
         color: canMove ? color : undefined,
@@ -130,7 +143,8 @@ export function Board(props: BoardProps) {
           afterNewPiece: (role, key) => submit(`${roleToChar(role).toUpperCase()}@${key}`),
         },
       },
-      premovable: { enabled: !!props.premoves && !shown.visible && shown.variant !== 'duck' },
+      premovable: { enabled: !!props.premoves },
+      predroppable: { enabled: !!props.premoves && !!shown.pockets },
       drawable: { autoShapes: props.shapes ?? [] },
       selectable: { enabled: !pending },
     };
@@ -139,7 +153,10 @@ export function Board(props: BoardProps) {
       // The duck rides along as a pseudo-piece chessground merely draws.
       api.setPieces(new Map([[makeSquare(shown.duck) as Key, { role: 'duck', color: 'white' } as unknown as CgPiece]]));
     }
-    if (myTurn && props.premoves) api.playPremove();
+    if (myTurn && props.premoves) {
+      const drops = shown.dropSquares();
+      if (!api.playPremove()) api.playPredrop(drop => drops.includes(drop.key as SquareName));
+    }
   }, [fen, orientation, movable, fogFor, pending, nonce, props.lastMove, props.shapes, props.premoves]);
 
   useEffect(() => {
@@ -156,25 +173,32 @@ export function Board(props: BoardProps) {
   };
 
   const startDrop = (role: Role, color: Color, e: MouseEvent | TouchEvent) => {
-    const turnOk = movable === 'both' ? pos.turn === color : movable === color && pos.turn === color;
+    // Off-turn drags become predrops when premoves are on.
+    const turnOk = movable === 'both' ? pos.turn === color : movable === color && (pos.turn === color || !!props.premoves);
     if (!turnOk || pending || !cg.current) return;
     e.preventDefault();
     cg.current.dragNewPiece({ role, color }, e as any);
   };
 
-  const pocket = (color: Color) => {
+  const pocket = (position: 'top' | 'bottom') => {
     if (!pos.pockets) return null;
+    const color = position === 'bottom' ? orientation : opposite(orientation);
     const side = pos.pockets[color];
+    const usable = movable === 'both' ? pos.turn === color : movable === color;
     return (
-      <div class={`pocket cg-wrap ${color === orientation ? 'pocket-bottom' : 'pocket-top'}`}>
+      <div class={`pocket is2d pocket-${position} pos-${orientation} ${usable ? 'usable' : ''}`}>
         {POCKET_ROLES.map(role => (
-          <div
-            class={`pocket-slot ${side[role] ? '' : 'empty'}`}
-            data-count={side[role]}
-            onMouseDown={e => side[role] && startDrop(role, color, e)}
-            onTouchStart={e => side[role] && startDrop(role, color, e)}
-          >
-            <piece class={`${role} ${color}`} />
+          <div class="pocket-c1">
+            <div class="pocket-c2">
+              <piece
+                class={`${role} ${color}`}
+                data-role={role}
+                data-color={color}
+                data-nb={side[role]}
+                onMouseDown={(e: MouseEvent) => side[role] && startDrop(role, color, e)}
+                onTouchStart={(e: TouchEvent) => side[role] && startDrop(role, color, e)}
+              />
+            </div>
           </div>
         ))}
       </div>
@@ -184,36 +208,39 @@ export function Board(props: BoardProps) {
   const promoColor = pos.turn;
   const promoRoles: Role[] = ['queen', 'knight', 'rook', 'bishop'];
   if (pos.variant === 'antichess') promoRoles.push('king');
+  let promoLeft = 0;
+  if (pending?.kind === 'promotion') {
+    const file = pending.to.charCodeAt(0) - 97;
+    promoLeft = (orientation === 'white' ? file : 7 - file) * 12.5;
+  }
 
-  return (
-    <div class={`board-area board-${prefs().board} ${pos.pockets ? 'has-pockets' : ''}`}>
-      {pocket(opposite(orientation))}
-      <div class={`board-wrap ${pending?.kind === 'duck' ? 'placing-duck' : ''}`}>
-        <div class="cg-wrap" ref={el} />
-        {pending?.kind === 'promotion' && (
-          <div class="promotion cg-wrap" onClick={() => choosePromotion(undefined)}>
-            <div class="promotion-choices">
-              {promoRoles.map(role => (
-                <button
-                  onClick={e => {
-                    e.stopPropagation();
-                    choosePromotion(role);
-                  }}
-                >
-                  <piece class={`${role} ${promoColor}`} />
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {pending?.kind === 'duck' && (
-          <div class="duck-hint">
-            Click an empty square to place the duck
-            <button onClick={() => setPending(undefined)}>Undo move</button>
-          </div>
-        )}
-      </div>
-      {pocket(orientation)}
-    </div>
+  const board = (
+    <>
+      <div class="cg-wrap" ref={el} />
+      {pending?.kind === 'promotion' && (
+        <div id="promotion-choice" class={promoColor === orientation ? 'top' : 'bottom'} onClick={() => choosePromotion(undefined)}>
+          {promoRoles.map((role, i) => (
+            <square
+              style={{ top: `${(promoColor === orientation ? i : 7 - i) * 12.5}%`, left: `${promoLeft}%` }}
+              onClick={(e: MouseEvent) => {
+                e.stopPropagation();
+                choosePromotion(role);
+              }}
+            >
+              <piece class={`${role} ${promoColor}`} />
+            </square>
+          ))}
+        </div>
+      )}
+      {pending?.kind === 'duck' && (
+        <div class="duck-hint">
+          Click an empty square to place the duck
+          <button onClick={() => setPending(undefined)}>Undo move</button>
+        </div>
+      )}
+    </>
   );
+
+  return { board, pocket };
 }
+
