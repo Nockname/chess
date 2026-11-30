@@ -54,9 +54,14 @@ WebRTC, and `?pid=alice` overrides the browser identity so two tabs can play eac
 
 ## Deploying
 
-`dist/` is fully static and uses relative paths, so any static host works. The included workflow
-publishes to GitHub Pages on every push to `main`; `public/CNAME` sets the custom domain to
-`chess.nhagedorn.com` (point a DNS `CNAME` record for `chess` at `<user>.github.io`).
+`dist/` is fully static and uses relative paths, so any free static host works.
+
+- **Cloudflare Pages** (works with a private repo; `nhagedorn.com` DNS is already on Cloudflare):
+  connect this repo, build command `npm run build`, output directory `dist`, then add
+  `chess.nhagedorn.com` under Custom domains.
+- **GitHub Pages**: needs a public repo or a paid plan. Enable Pages with "GitHub Actions" as the
+  source, set the repo variable `DEPLOY_PAGES=true`, and point a DNS `CNAME` record for `chess` at
+  `<user>.github.io`. `public/CNAME` already names the domain.
 
 ## License
 

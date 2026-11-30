@@ -1,4 +1,4 @@
-name: Deploy to GitHub Pages
+name: Build, test, deploy
 
 on:
   push:
@@ -26,11 +26,14 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # GitHub Pages needs a public repo or a paid plan; opt in with the repo variable DEPLOY_PAGES=true.
       - uses: actions/upload-pages-artifact@v3
+        if: vars.DEPLOY_PAGES == 'true'
         with:
           path: dist
   deploy:
     needs: build
+    if: vars.DEPLOY_PAGES == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
