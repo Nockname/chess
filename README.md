@@ -1,0 +1,63 @@
+# chess
+
+Play chess and chess variants with a friend, peer-to-peer. There is no backend:
+the site is a folder of static files, and the two browsers talk to each other
+directly over WebRTC. Built on the open-source libraries behind lichess
+([chessground](https://github.com/lichess-org/chessground) for the board,
+[chessops](https://github.com/niklasf/chessops) for the rules) and
+[Stockfish](https://github.com/nmrugg/stockfish.js) compiled to WebAssembly.
+
+## What's in it
+
+- **Play with a friend**: create a game, send the link, the first person to open it is your opponent.
+  Anyone else who opens the link spectates.
+- **Variants**: Standard, Chess960, Crazyhouse, King of the Hill, Three-check, Antichess, Atomic,
+  Horde, Racing Kings, From Position, plus **Fog of War** and **Duck Chess**.
+- **Time controls**: the lichess sliders (¼ minute to 180 minutes, 0 to 180 s increment), quick
+  presets, or unlimited.
+- Clocks, premoves, draw offers, takebacks, resign/abort, rematch, chat, move history, sounds.
+- **Analysis board**: move tree with variations, Stockfish evaluation with multiple lines, eval bar,
+  best-move arrow, PGN/FEN import and export, and a whole-game computer analysis (inaccuracies,
+  mistakes, blunders, accuracy, advantage chart).
+
+## How the peer-to-peer part works
+
+- Each game URL is a room. Peers find each other through public Nostr relays
+  ([Trystero](https://github.com/dmotz/trystero)) and then connect directly with WebRTC.
+- Both players hold the whole game and validate each other's moves. Games are saved in
+  `localStorage`, so a reload or a dropped connection resumes where it left off.
+- Each player runs their own clock and reports their remaining time with each move.
+- Only STUN is configured. Two players who are both behind strict (symmetric) NATs will not be able
+  to connect without a TURN relay; add one to `rtcConfig` in `src/net/transport.ts` if you hit that.
+- This is built for friends: with no server there is no referee, so a modified client could cheat
+  (most obviously, peeking through the fog in Fog of War).
+
+## Limits
+
+- The engine is standard Stockfish, so engine analysis works for Standard, Chess960 and From
+  Position. The other variants get the analysis board without evaluation.
+- No accounts, ratings, matchmaking, puzzles, or correspondence games.
+- Threefold repetition and the fifty-move rule end the game automatically rather than on claim.
+
+## Development
+
+```sh
+npm install      # also copies the Stockfish build into public/engine
+npm run dev
+npm test         # rules + PGN unit tests
+npm run build    # static site in dist/
+node scripts/e2e.mjs --rtc   # browser test with two players (needs `npx playwright install chromium-headless-shell`)
+```
+
+Two handy query parameters for testing on one machine: `?local` uses a `BroadcastChannel` instead of
+WebRTC, and `?pid=alice` overrides the browser identity so two tabs can play each other.
+
+## Deploying
+
+`dist/` is fully static and uses relative paths, so any static host works. The included workflow
+publishes to GitHub Pages on every push to `main`; `public/CNAME` sets the custom domain to
+`chess.nhagedorn.com` (point a DNS `CNAME` record for `chess` at `<user>.github.io`).
+
+## License
+
+GPL-3.0-or-later, as required by chessground, chessops and Stockfish.
